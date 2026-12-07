@@ -346,7 +346,8 @@ function mountScrollWorld(container, config) {
   requestAnimationFrame(raf);
 
   // [fujairah] small public API for page chrome (custom nav, keyboard shortcuts, tests).
-  const api = { jumpTo, layout, segments: SEGMENTS, sections: SECTIONS };
+  // [wedding] expose `prime` so tapping the wax seal unlocks iOS video decode immediately.
+  const api = { jumpTo, layout, prime: onFirstGesture, segments: SEGMENTS, sections: SECTIONS };
 
   // ---- helpers ----
   function el(tag, cls) { const n = document.createElement(tag); if (cls) n.className = cls; return n; }

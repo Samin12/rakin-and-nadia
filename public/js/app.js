@@ -236,6 +236,7 @@
     if (gateState !== 'closed') return;
     gateState = 'opening';
     if (withMusic) music.play(1500);
+    if (world && typeof world.prime === 'function') world.prime();
     const fast = instant || reduce;
     if (fast) gate.classList.add('is-instant');
     const T = fast ? [0, 0, 60, 120] : [0, 1550, 2350, 3150];
@@ -316,20 +317,21 @@
   function chapters() {
     const legs = !!clips.legs;
     const still = i => legs ? `./assets/stills/veo/leg-${i}-first.jpg` : ['./assets/stills/01-archway.jpg', './assets/stills/02-ballroom.jpg', './assets/stills/03-sweetheart.jpg'][i];
+    const stillM = i => legs ? `./assets/stills/veo/leg-${i}-m-first.jpg` : ['./assets/stills/01-archway-m.jpg', './assets/stills/02-ballroom-m.jpg', './assets/stills/03-sweetheart-m.jpg'][i];
     const clip = i => legs ? `./assets/vid/veo/leg-${i}.mp4` : null;
     const clipM = i => legs ? `./assets/vid/veo/leg-${i}-m.mp4` : null;
     return [
-      { id: 'estate', label: 'The Estate', still: still(0), clip: clip(0), clipMobile: clipM(0), accent: '#CFA96E', mode: 'dark',
+      { id: 'estate', label: 'The Estate', still: still(0), stillMobile: stillM(0), clip: clip(0), clipMobile: clipM(0), accent: '#CFA96E', mode: 'dark',
         scroll: 1.5, linger: 0.35,
         eyebrow: 'Together with their families',
         titleHtml: '<span class="sw-script">Rakin <i>&amp;</i> Nadia</span>',
         body: 'Saturday, April 17, 2027 · Crest Hollow Country Club · Woodbury, NY' },
-      { id: 'ballroom', label: 'The Grand Ballroom', still: still(1), clip: clip(1), clipMobile: clipM(1), accent: '#CFA96E', mode: 'dark',
+      { id: 'ballroom', label: 'The Grand Ballroom', still: still(1), stillMobile: stillM(1), clip: clip(1), clipMobile: clipM(1), accent: '#CFA96E', mode: 'dark',
         scroll: 1.6, linger: 0.4,
         eyebrow: 'The Candlelit Estate · Grand Ballroom',
         titleHtml: 'Midnight <em>Elegance</em>',
         body: 'An intimate, candlelit evening of timeless romance beneath crystal chandeliers, draped champagne silk, and deep burgundy florals.' },
-      { id: 'romance', label: 'Timeless Romance', still: still(2), clip: clip(2), clipMobile: clipM(2), accent: '#CFA96E', mode: 'dark',
+      { id: 'romance', label: 'Timeless Romance', still: still(2), stillMobile: stillM(2), clip: clip(2), clipMobile: clipM(2), accent: '#CFA96E', mode: 'dark',
         scroll: 1.5, linger: 0.35,
         eyebrow: 'A Celebration in Timeless Style',
         titleHtml: 'Forever <em>Begins Here</em>',

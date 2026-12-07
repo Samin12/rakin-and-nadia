@@ -76,7 +76,7 @@ async function runAudit(label, viewport, isMobile) {
   const seal = page.locator('#wax-seal, .wax-seal, .seal, [data-open-envelope], #envelope-gate button').first();
   if (await seal.count()) {
     await seal.click({ force: true });
-    await page.waitForTimeout(2200);
+    await page.waitForTimeout(3600);
   }
 
   // 2. Hero / Scroll-world top screenshot
@@ -147,10 +147,12 @@ async function runAudit(label, viewport, isMobile) {
     const nameInput = page.locator('#rsvp input[name="name"], #rsvp-name, #rsvp input[type="text"]').first();
     if (await nameInput.count()) {
       await nameInput.fill('Samin & Fareeza');
+      const accept = page.locator('.attend__card').first();
+      if (await accept.count()) await accept.click();
       const submitBtn = page.locator('#rsvp button[type="submit"]').first();
       if (await submitBtn.count()) {
         await submitBtn.click();
-        await page.waitForTimeout(700);
+        await page.waitForTimeout(800);
         await page.screenshot({ path: path.join(OUT, `${label}-09-rsvp-confirmed.png`) });
       }
     }
@@ -170,7 +172,10 @@ async function runAudit(label, viewport, isMobile) {
 try {
   const desktop = await runAudit('desktop', { width: 1440, height: 900 }, false);
   const mobile = await runAudit('mobile', { width: 390, height: 844 }, true);
-  if (desktop.errors.length || mobile.errors.length || desktop.metrics.overflow || mobile.metrics.overflow) {
+  const compact = await runAudit('compact', { width: 375, height: 667 }, true);
+  const mobilePortraitOk = mobile.metrics.videos.every(v => v.h > v.w);
+  console.log('\nNative portrait mobile videos (h > w):', mobilePortraitOk);
+  if (desktop.errors.length || mobile.errors.length || compact.errors.length || desktop.metrics.overflow || mobile.metrics.overflow || compact.metrics.overflow || !mobilePortraitOk) {
     process.exitCode = 1;
   }
 } finally {
