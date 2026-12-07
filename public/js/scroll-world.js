@@ -219,11 +219,19 @@ function mountScrollWorld(container, config) {
         v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
         v.src = URL.createObjectURL(blob);
         v.addEventListener('loadedmetadata', () => { s.ready = true; read(); });
-        // Reveal the video (hide the still poster) only once a real frame has
-        // painted — on iOS a seeked-but-never-played muted video stays blank, so
-        // hiding the still on metadata alone would flash an empty scene.
-        v.addEventListener('seeked', () => { s.el.classList.add('has-clip'); }, { once: true });
-        v.addEventListener('loadeddata', () => { try { v.pause(); } catch (e) {} if (userReady) primeVideo(v); });
+        // [wedding] Reveal the video only once a real frame is painted (rVFC when available,
+        // else seeked) and pre-seek to 0.001 on loadeddata so chapter seams never jump.
+        const markPainted = () => { s.el.classList.add('has-clip'); };
+        if (typeof v.requestVideoFrameCallback === 'function') {
+          v.requestVideoFrameCallback(markPainted);
+        } else {
+          v.addEventListener('seeked', markPainted, { once: true });
+        }
+        v.addEventListener('loadeddata', () => {
+          try { v.pause(); } catch (e) {}
+          try { if (v.currentTime === 0) v.currentTime = 0.001; } catch (e) {}
+          if (userReady) primeVideo(v);
+        }, { once: true });
         s.el.appendChild(v); s.video = v; s.hasClip = true;
       }).catch(() => { s.loading = false; });
   }
@@ -246,9 +254,13 @@ function mountScrollWorld(container, config) {
       const op = smooth(1 - outside / fade);
       s.el.style.opacity = op; s.visible = op > 0.001;
       s.el.style.zIndex = (i === ci) ? '120' : String(100 + Math.round(op * 10));
-      if (!s.hasClip || !s.ready) {
+      // [wedding] Only apply the still Ken Burns scale when there is no video clip;
+      // otherwise keep transform:none so handing off to the video never shifts/jumps.
+      if (!s.clip) {
         const sc = reduce ? 1 : 1.03 + local * 0.14;
         s.img.style.transform = `translateX(${stageX - 2}vw) scale(${sc.toFixed(3)})`;
+      } else {
+        s.img.style.transform = 'none';
       }
     }
 
@@ -296,12 +308,11 @@ function mountScrollWorld(container, config) {
     for (let i = 0; i < NSEG; i++) {
       const s = SEGMENTS[i];
       if (!s.hasClip || !s.ready || !s.video) continue;
-      // Never queue a seek while the decoder is still resolving the last one.
-      // On phones a fast flick would otherwise pile up seeks and freeze the clip;
-      // cur keeps lerping, so we snap to the latest target the moment it's free.
-      if (s.video.seeking) continue;
       if (!s.visible && Math.abs(s.cur - s.target) < 0.002) continue;
+      // [wedding] Keep lerping cur even while a seek is in flight so fast phone flicks
+      // land directly on the latest target the moment the decoder frees up.
       s.cur += (s.target - s.cur) * (reduce ? 1 : 0.18);
+      if (s.video.seeking) continue;
       const dur = s.video.duration || 1;
       const t = clamp(s.cur, 0, 0.999) * dur;
       if (Math.abs(s.video.currentTime - t) > eps) { try { s.video.currentTime = t; } catch (e) {} }
@@ -386,7 +397,7 @@ function injectCSS() {
     --sw-font-display:ui-rounded,"SF Pro Rounded","Segoe UI",system-ui,sans-serif;
     --sw-font-body:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
     color:var(--sw-ink);font-family:var(--sw-font-body);}
-  html,body{margin:0;background:var(--sw-bg,#F5EDE0);overflow-x:hidden;}
+  html,body{margin:0;background:var(--sw-bg,#F5EDE0);overflow-x:hidden;overflow-x:clip;}
   .sw-sky{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:var(--sw-bg);}
   .sw-sky__grad{position:absolute;inset:-10%;background:linear-gradient(178deg,color-mix(in srgb,var(--sw-accent) 12%,var(--sw-bg)) 0%,var(--sw-bg) 55%,color-mix(in srgb,var(--sw-accent) 6%,var(--sw-bg)) 100%);}
   .sw-sky__glow{position:absolute;inset:0;background:radial-gradient(60% 42% at 74% 16%,color-mix(in srgb,var(--sw-accent) 22%,transparent),transparent 70%),radial-gradient(46% 34% at 50% 50%,color-mix(in srgb,#fff 45%,transparent),transparent 70%);}

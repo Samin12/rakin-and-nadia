@@ -332,7 +332,7 @@
         titleHtml: 'Midnight <em>Elegance</em>',
         body: 'An intimate, candlelit evening of timeless romance beneath crystal chandeliers, draped champagne silk, and deep burgundy florals.' },
       { id: 'romance', label: 'Timeless Romance', still: still(2), stillMobile: stillM(2), clip: clip(2), clipMobile: clipM(2), accent: '#CFA96E', mode: 'dark',
-        scroll: 1.5, linger: 0.35,
+        scroll: 1.5, linger: 0,
         eyebrow: 'A Celebration in Timeless Style',
         titleHtml: 'Forever <em>Begins Here</em>',
         body: 'We cannot wait to welcome our beloved family and friends for an unforgettable night of love, warmth, and celebration.',
@@ -349,7 +349,7 @@
     worldEl.classList.toggle('is-leaving', fade < 0.6);
     worldEl.classList.toggle('is-past', top <= 0);
     nav.classList.toggle('is-solid', top <= NAV_H + 1);
-    if (top > NAV_H) setActiveLink('top');
+    if (top > vh * 0.5) setActiveLink('top');
   }
 
   async function initWorld() {
@@ -388,7 +388,9 @@
   function initPostcard() {
     if (!clips.postcard || reduce) return;
     const media = $('.postcard__media');
+    let vid = null;
     const attach = () => {
+      if (vid) return;
       const v = document.createElement('video');
       v.className = 'postcard__video';
       v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true;
@@ -396,13 +398,22 @@
       v.preload = 'auto';
       v.poster = './assets/images/02-ballroom.webp';
       v.addEventListener('playing', () => v.classList.add('is-ready'), { once: true });
-      v.addEventListener('error', () => v.remove(), { once: true });
+      v.addEventListener('error', () => { v.remove(); vid = null; }, { once: true });
       v.src = './assets/vid/veo/postcard-loop.mp4';
       media.insertBefore(v, media.querySelector('.postcard__overlay'));
+      vid = v;
       const p = v.play(); if (p && p.catch) p.catch(() => {});
     };
     if ('IntersectionObserver' in window) {
-      const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); attach(); } }, { rootMargin: '400px 0px' });
+      const io = new IntersectionObserver(es => {
+        const visible = es.some(e => e.isIntersecting);
+        if (visible) {
+          if (!vid) attach();
+          else if (vid.paused) { const p = vid.play(); if (p && p.catch) p.catch(() => {}); }
+        } else if (vid && !vid.paused) {
+          try { vid.pause(); } catch (e) {}
+        }
+      }, { rootMargin: '240px 0px' });
       io.observe(media);
     } else attach();
   }
@@ -797,6 +808,7 @@
       else history.replaceState(null, '', location.pathname + location.search);
     });
     window.addEventListener('resize', () => { if (window.innerWidth >= 1100) closeDrawer(); });
+    window.addEventListener('scroll', () => { if (drawer.classList.contains('is-open')) closeDrawer(); }, { passive: true });
 
     if ('IntersectionObserver' in window) {
       const ids = ['invitation', 'details', 'attire', 'stay', 'faq'];
@@ -831,6 +843,36 @@
     els.forEach(el => io.observe(el));
   }
 
+  /* ---------- 14. scroll-linked suite dynamics (phone + desktop) ---------- */
+  function initSuiteMotion() {
+    const timeline = $('[data-schedule]');
+    const parallaxImgs = [...$$('.venue__img img, .decor__card img')];
+    if (reduce) {
+      if (timeline) timeline.style.setProperty('--tl-p', '1');
+      return;
+    }
+    let pending = false;
+    const update = () => {
+      pending = false;
+      const vh = window.innerHeight || 800;
+      if (timeline) {
+        const r = timeline.getBoundingClientRect();
+        const p = clamp((vh * 0.68 - r.top) / Math.max(r.height, 1), 0, 1);
+        timeline.style.setProperty('--tl-p', p.toFixed(3));
+      }
+      for (const img of parallaxImgs) {
+        const box = img.parentElement.getBoundingClientRect();
+        if (box.bottom < -40 || box.top > vh + 40) continue;
+        const norm = clamp((box.top + box.height * 0.5) / vh, 0, 1) - 0.5;
+        img.style.setProperty('--py', (norm * -22).toFixed(1) + 'px');
+      }
+    };
+    const onScroll = () => { if (!pending) { pending = true; requestAnimationFrame(update); } };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    update();
+  }
+
   /* ---------- boot ---------- */
   function boot() {
     renderContent();
@@ -841,6 +883,7 @@
     initRsvp();
     initNav();
     initReveal();
+    initSuiteMotion();
     $$('[data-ics]').forEach(b => b.addEventListener('click', downloadICS));
     tickCountdown();
     setInterval(tickCountdown, 1000);
