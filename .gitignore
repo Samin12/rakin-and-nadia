@@ -1,0 +1,5 @@
+.DS_Store
+media/
+assets/originals/
+node_modules/
+*.log
